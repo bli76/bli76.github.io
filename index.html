@@ -85,7 +85,7 @@
         return;
       }
 
-      fetch(`../${svgs[index]}`)
+      fetch(`Assets/svg/${svgs[index]}`)
         .then((res) => res.text())
         .then((svg) => viewer.innerHTML = svg)
         .catch(() => viewer.innerHTML = "Failed to load SVG.");
@@ -121,7 +121,7 @@
     }
 
     // Load file list dynamically
-    fetch("svg_list.json")
+    fetch("Assets/svg_list.json")
       .then(res => res.json())
       .then(data => {
         data.forEach(file => svgs.push(file));
