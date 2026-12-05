@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Animated SVG Viewer</title>
+  <style>
+    body {
+      text-align: center;
+      font-family: sans-serif;
+    }
+
+    #viewer {
+      width: 90vw;
+      height: 20vh;
+      margin: 10px auto;
+      border: 1px solid #ccc;
+    }
+
+    /* Center the buttons only, not the filenames */
+    #controls {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      margin-top: 10px;
+    }
+
+    /* Absolute positioning for filenames */
+    #prev-filename, #next-filename {
+      position: absolute;
+      top: 0;
+      font-size: 16px;
+      margin: 0 20px;
+      white-space: nowrap;
+    }
+
+    #prev-filename {
+      left: 25%; /* Position the prev filename to the left */
+    }
+
+    #next-filename {
+      right: 25%; /* Position the next filename to the right */
+    }
+
+    button {
+      margin: 0 10px;
+      font-size: 18px;
+    }
+
+    #routeSelect {
+      font-size: 16px;
+      padding: 5px 10px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h2>Animated SVG Viewer</h2>
+  <div id="viewer">Loading...</div>
+  <br>
+
+  <!-- Controls for navigation -->
+  <div id="controls">
+    <span id="prev-filename"></span>
+    <button onclick="prev()">⬅️ Prev</button>
+    <button onclick="next()">Next ➡️</button>
+    <span id="next-filename"></span>
+  </div>
+  <br />
+  <select id="routeSelect"></select>
+
+  <script>
+    // This will be filled dynamically by the file list (see next step)
+    const svgs = [];
+
+    let index = 0;
+    const viewer = document.getElementById("viewer");
+    const prevFilenameElement = document.getElementById("prev-filename");
+    const nextFilenameElement = document.getElementById("next-filename");
+    const select = document.getElementById("routeSelect");
+
+    function loadSVG() {
+      if (svgs.length === 0) {
+        viewer.innerHTML = "No SVGs found.";
+        return;
+      }
+
+      fetch(`../${svgs[index]}`)
+        .then((res) => res.text())
+        .then((svg) => viewer.innerHTML = svg)
+        .catch(() => viewer.innerHTML = "Failed to load SVG.");
+
+      updateFileInfo();
+
+      // Update the dropdown to reflect the selected SVG
+      select.value = svgs[index];
+    }
+
+    function next() {
+      index = (index + 1) % svgs.length;
+      loadSVG();
+    }
+
+    function prev() {
+      index = (index - 1 + svgs.length) % svgs.length;
+      loadSVG();
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") next();
+      if (e.key === "ArrowLeft") prev();
+    });
+
+    // Function to update the filenames of the previous and next SVGs
+    function updateFileInfo() {
+      const prevIndex = (index - 1 + svgs.length) % svgs.length;
+      const nextIndex = (index + 1) % svgs.length;
+
+      prevFilenameElement.textContent = svgs[prevIndex] || "No previous file";
+      nextFilenameElement.textContent = svgs[nextIndex] || "No next file";
+    }
+
+    // Load file list dynamically
+    fetch("svg_list.json")
+      .then(res => res.json())
+      .then(data => {
+        data.forEach(file => svgs.push(file));
+
+        // Populate dropdown after SVGs are loaded
+        svgs.forEach(svg => {
+          const option = document.createElement("option");
+          option.value = svg;
+          option.textContent = svg;
+          select.appendChild(option);
+        });
+
+        loadSVG();
+      })
+      .catch(() => {
+        viewer.innerHTML = "Error loading SVG list.";
+      });
+
+    // Listen for change event on dropdown to immediately update SVG
+    select.addEventListener("change", function() {
+      const selectedFile = select.value;
+      index = svgs.indexOf(selectedFile); // Update index based on selection
+      loadSVG();
+    });
+  </script>
+</body>
+</html>
