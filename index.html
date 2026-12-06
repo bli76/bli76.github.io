@@ -11,53 +11,123 @@
     }
 
     #viewer {
-      width: 90vw;
-      height: 20vh;
-      margin: 10px auto;
+      width: calc(100vw - 16px);
+      height: auto;
+      box-sizing: border-box;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      margin: 10px auto 16px;
       border: 1px solid #ccc;
     }
 
-    /* Center the buttons only, not the filenames */
     #controls {
-      position: relative;
-      display: flex;
-      justify-content: center;
-      margin-top: 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto 20px auto minmax(0, 1fr);
+      align-items: center;
+      width: calc(100vw - 16px);
+      margin: 30px auto;
     }
 
-    /* Absolute positioning for filenames */
     #prev-filename, #next-filename {
-      position: absolute;
-      top: 0;
       font-size: 16px;
-      margin: 0 20px;
+      width: max-content;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
 
     #prev-filename {
-      left: 25%; /* Position the prev filename to the left */
+      grid-column: 1;
+      grid-row: 1;
+      justify-self: end;
+      text-align: right;
     }
 
     #next-filename {
-      right: 25%; /* Position the next filename to the right */
+      grid-column: 5;
+      grid-row: 1;
+      justify-self: start;
+      text-align: left;
+    }
+
+    #controls.stacked {
+      grid-template-rows: auto auto;
+      row-gap: 8px;
+    }
+
+    #controls.stacked #prev-filename {
+      grid-column: 1 / 3;
+      grid-row: 1;
+      margin: 0;
+      width: auto;
+      overflow-wrap: anywhere;
+      text-align: center;
+      text-overflow: clip;
+      white-space: normal;
+    }
+
+    #controls.stacked #next-filename {
+      grid-column: 4 / 6;
+      grid-row: 1;
+      margin: 0;
+      width: auto;
+      overflow-wrap: anywhere;
+      text-align: center;
+      text-overflow: clip;
+      white-space: normal;
+    }
+
+    #controls.stacked button:first-of-type {
+      grid-column: 2;
+      grid-row: 2;
+      justify-self: end;
+    }
+
+    #controls.stacked button:last-of-type {
+      grid-column: 4;
+      grid-row: 2;
+      justify-self: start;
     }
 
     button {
-      margin: 0 10px;
       font-size: 18px;
+      margin: 0;
+      padding: 0;
+      white-space: nowrap;
+    }
+
+    #controls button:first-of-type {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    #controls button:last-of-type {
+      grid-column: 4;
+      grid-row: 1;
     }
 
     #routeSelect {
       font-size: 16px;
       padding: 5px 10px;
-      margin-top: 10px;
+      display: block;
+      width: min(45vw, 16rem);
+      box-sizing: border-box;
+      margin: 0 auto 30px;
+    }
+
+    #viewer svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-width: 100%;
     }
   </style>
 </head>
 <body>
   <h2>Animated SVG Viewer</h2>
   <div id="viewer">Loading...</div>
-  <br>
 
   <!-- Controls for navigation -->
   <div id="controls">
@@ -66,7 +136,6 @@
     <button onclick="next()">Next ➡️</button>
     <span id="next-filename"></span>
   </div>
-  <br />
   <select id="routeSelect"></select>
 
   <script>
@@ -77,7 +146,44 @@
     const viewer = document.getElementById("viewer");
     const prevFilenameElement = document.getElementById("prev-filename");
     const nextFilenameElement = document.getElementById("next-filename");
+    const controls = document.getElementById("controls");
+    const prevButtonElement = controls.querySelector("button:first-of-type");
+    const nextButtonElement = controls.querySelector("button:last-of-type");
     const select = document.getElementById("routeSelect");
+    const textMeasureContext = document.createElement("canvas").getContext("2d");
+
+    if (!textMeasureContext) {
+      throw new Error("Unable to create canvas text measurement context.");
+    }
+
+    function layoutControls() {
+      controls.classList.remove("stacked");
+      prevFilenameElement.style.marginRight = "0";
+      nextFilenameElement.style.marginLeft = "0";
+      prevFilenameElement.style.maxWidth = "";
+      nextFilenameElement.style.maxWidth = "";
+
+      textMeasureContext.font = getComputedStyle(prevFilenameElement).font;
+      const prevLabelWidth = textMeasureContext.measureText(prevFilenameElement.textContent).width;
+      const nextLabelWidth = textMeasureContext.measureText(nextFilenameElement.textContent).width;
+      const buttonWidth = prevButtonElement.getBoundingClientRect().width
+        + nextButtonElement.getBoundingClientRect().width;
+      const availableSideWidth = (controls.clientWidth - buttonWidth - 20) / 2;
+      const availableMargin = availableSideWidth - Math.max(prevLabelWidth, nextLabelWidth);
+
+      if (availableMargin < 0) {
+        controls.classList.add("stacked");
+        return;
+      }
+
+      const margin = Math.min(80, availableMargin);
+      prevFilenameElement.style.maxWidth = `calc(100% - ${margin}px)`;
+      nextFilenameElement.style.maxWidth = `calc(100% - ${margin}px)`;
+      prevFilenameElement.style.marginRight = `${margin}px`;
+      nextFilenameElement.style.marginLeft = `${margin}px`;
+    }
+
+    window.addEventListener("resize", layoutControls);
 
     function loadSVG() {
       if (svgs.length === 0) {
@@ -87,7 +193,17 @@
 
       fetch(`Assets/svg/${svgs[index]}`)
         .then((res) => res.text())
-        .then((svg) => viewer.innerHTML = svg)
+        .then((svg) => {
+          viewer.innerHTML = svg;
+          const svgElement = viewer.querySelector("svg");
+          if (svgElement && !svgElement.hasAttribute("viewBox")) {
+            const width = svgElement.width.baseVal.value;
+            const height = svgElement.height.baseVal.value;
+            if (width > 0 && height > 0) {
+              svgElement.setAttribute("viewBox", `0 0 ${width} ${height}`);
+            }
+          }
+        })
         .catch(() => viewer.innerHTML = "Failed to load SVG.");
 
       updateFileInfo();
@@ -118,6 +234,7 @@
 
       prevFilenameElement.textContent = svgs[prevIndex] || "No previous file";
       nextFilenameElement.textContent = svgs[nextIndex] || "No next file";
+      layoutControls();
     }
 
     // Load file list dynamically
