@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Queens Map</title>
+    <script src="../theme.js"></script>
+    <link rel="stylesheet" href="../theme.css">
+  </head>
+  <body>
+    <main>
+      <img id="qns-map-light" alt="" hidden>
+      <img id="qns-map-dark" alt="" hidden>
+    </main>
+    <script>
+      const maps = {
+        light: document.getElementById("qns-map-light"),
+        dark: document.getElementById("qns-map-dark"),
+      };
+      const sources = {
+        light: "qns-txtpath.svg",
+        dark: "qns-txtpath-dark.svg",
+      };
+
+      function currentTheme() {
+        return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+      }
+
+      function updateMap() {
+        const theme = currentTheme();
+        for (const variant of ["light", "dark"]) {
+          const map = maps[variant];
+          const active = variant === theme;
+          map.hidden = !active;
+          map.alt = active ? "Queens map" : "";
+          if (active && !map.hasAttribute("src")) {
+            map.src = sources[variant];
+          }
+        }
+      }
+
+      function preloadAlternateMap() {
+        const alternateTheme = currentTheme() === "dark" ? "light" : "dark";
+        const map = maps[alternateTheme];
+        if (map.hasAttribute("src")) {
+          return;
+        }
+
+        map.decoding = "async";
+        map.fetchPriority = "low";
+        map.src = sources[alternateTheme];
+        map.decode().catch((error) => {
+          console.error(`Failed to preload ${alternateTheme} Queens map.`, error);
+        });
+      }
+
+      const initialMap = maps[currentTheme()];
+      initialMap.addEventListener("load", preloadAlternateMap, { once: true });
+      new MutationObserver(updateMap).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-theme"],
+      });
+      updateMap();
+      if (initialMap.complete && initialMap.naturalWidth > 0) {
+        preloadAlternateMap();
+      }
+    </script>
+  </body>
+</html>
